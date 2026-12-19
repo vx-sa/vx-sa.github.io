@@ -1,152 +1,574 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>رسائل لم تُرسل</title>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <title>vx-sa — مساحة الرسائل</title>
+  <meta name="theme-color" content="#1f5c52" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="vx-sa" />
   <style>
-    :root { --bg: #f4f1ea; --text: #222; --accent: #111; }
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body { background: var(--bg); color: var(--text); margin: 0; padding: 20px; }
-    .container { max-width: 900px; margin: auto; }
-    header { text-align: center; margin-bottom: 30px; }
-    header h1 { margin: 0 0 8px; font-size: 2rem; }
-    header p { color: #666; margin: 0; }
-    
-    .form-box {
-      background: #fff; padding: 20px; border-radius: 16px;
-      box-shadow: 0 4px 20px rgba(0,0,0,0.05); margin-bottom: 30px;
+    :root {
+      --bg: #f5f2eb;
+      --surface: #fffdf8;
+      --ink: #1b221f;
+      --muted: #626d67;
+      --primary: #1f5c52;
+      --primary-ink: #ffffff;
+      --accent: #c97a2b;
+      --accent-soft: #fdf0e1;
+      --line: #e4ddd0;
+      --shadow: 0 10px 30px rgba(27, 34, 31, 0.06);
     }
-    .row { display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
-    input, textarea {
-      width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 10px; font-size: 15px;
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+      background:
+        radial-gradient(circle at 12% 0%, rgba(31, 92, 82, 0.11), transparent 42%),
+        radial-gradient(circle at 92% 10%, rgba(201, 122, 43, 0.11), transparent 38%),
+        var(--bg);
+      color: var(--ink);
+      line-height: 1.7;
     }
-    textarea { resize: vertical; min-height: 90px; }
-    .colors { display: flex; gap: 8px; align-items: center; }
-    .color-dot {
-      width: 28px; height: 28px; border-radius: 50%; cursor: pointer; border: 2px solid transparent;
-    }
-    .color-dot.active { border-color: #000; transform: scale(1.1); }
-    button {
-      background: var(--accent); color: #fff; border: none; padding: 12px 24px;
-      border-radius: 10px; cursor: pointer; font-size: 15px; font-weight: bold;
-    }
-    button:disabled { opacity: 0.6; }
+    .app { max-width: 800px; margin: 0 auto; padding: 16px 14px 80px; }
 
-    .grid {
-      display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px;
+    .header {
+      position: sticky; top: 10px; z-index: 25;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      padding: 12px 16px; border-radius: 20px;
+      background: rgba(255, 253, 248, 0.9); backdrop-filter: blur(12px);
+      border: 1px solid var(--line); box-shadow: var(--shadow); margin-bottom: 14px;
     }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .logo {
+      width: 44px; height: 44px; border-radius: 14px;
+      background: linear-gradient(135deg, var(--primary), #2f7e70);
+      color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 0.9rem;
+    }
+    .nav-tabs { display: flex; gap: 7px; flex-wrap: wrap; }
+    .tab {
+      border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+      padding: 8px 12px; border-radius: 12px; cursor: pointer; font-weight: 700; font-size: 0.84rem;
+    }
+    .tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .tab.accent { background: var(--accent-soft); color: var(--accent); border-color: rgba(201,122,43,.28); }
+
     .card {
-      padding: 18px; border-radius: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.06);
-      display: flex; flex-direction: column; justify-content: space-between;
-      word-wrap: break-word; border: 1px solid rgba(0,0,0,0.06);
+      background: var(--surface); border: 1px solid var(--line); border-radius: 22px;
+      padding: 18px; box-shadow: var(--shadow); margin-bottom: 14px;
     }
-    .card-to { font-size: 13px; font-weight: bold; color: #555; margin-bottom: 10px; }
-    .card-msg { font-size: 16px; line-height: 1.6; white-space: pre-wrap; margin-bottom: 14px; }
-    .card-reply {
-      background: rgba(255,255,255,0.7); padding: 10px; border-radius: 10px;
-      font-size: 14px; border-right: 3px solid #111; margin-top: 8px;
+    .stats-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+    .stat-box { background: #f5f2eb; border: 1px solid var(--line); border-radius: 16px; padding: 12px; }
+    .stat-num { font-size: 1.35rem; font-weight: 800; color: var(--primary); }
+
+    label { display: block; font-weight: 700; font-size: 0.88rem; margin: 11px 0 5px; }
+    input, textarea, select {
+      width: 100%; border: 1px solid var(--line); border-radius: 14px;
+      padding: 10px 12px; font-family: inherit; font-size: 0.95rem; background: #fff; color: var(--ink);
     }
-    .card-date { font-size: 11px; color: #777; margin-top: 12px; text-align: left; }
-    .admin-link { display: block; text-align: center; margin-top: 40px; color: #999; font-size: 12px; text-decoration: none; }
+    textarea { min-height: 92px; resize: vertical; }
+
+    .btn {
+      border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+      padding: 8px 13px; border-radius: 12px; cursor: pointer; font-weight: 700; font-size: 0.85rem;
+    }
+    .btn.primary { background: var(--primary); color: var(--primary-ink); border-color: var(--primary); }
+    .btn.soft { background: #e8f3ef; color: var(--primary); border-color: transparent; }
+    .btn.warn { background: #fdf0e1; color: #8c4d10; border-color: transparent; }
+    .row-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 11px; }
+
+    .chips { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 10px; }
+    .chip {
+      padding: 6px 11px; border-radius: 999px; border: 1px solid var(--line);
+      background: #fff; font-size: 0.82rem; font-weight: 700; cursor: pointer;
+    }
+    .chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    .letter {
+      border-radius: 22px; padding: 17px; margin-bottom: 13px;
+      border: 1px solid rgba(27,34,31,.08); box-shadow: 0 6px 20px rgba(0,0,0,.03);
+    }
+    .spotlight { border: 2px solid var(--accent); }
+    .meta {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 8px; flex-wrap: wrap; font-size: 0.8rem; color: var(--muted); margin-bottom: 8px;
+    }
+    .msg-body { font-size: 1rem; white-space: pre-wrap; }
+    .badge {
+      display: inline-block; padding: 2px 9px; border-radius: 999px;
+      font-size: 0.74rem; font-weight: 700; margin-right: 5px;
+    }
+    .badge.owner { background: var(--accent); color: #fff; }
+    .badge.cat { background: rgba(31,92,82,.12); color: var(--primary); }
+
+    .replies { margin-top: 12px; display: grid; gap: 8px; }
+    .reply { padding: 10px 12px; border-radius: 15px; border: 1px solid rgba(27,34,31,.07); }
+    .key-banner {
+      margin-top: 10px; padding: 10px 12px; border-radius: 14px;
+      background: var(--accent-soft); color: #6e3e0c; font-size: 0.88rem;
+    }
+
+    .backdrop {
+      position: fixed; inset: 0; background: rgba(18, 24, 21, 0.56);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 60;
+    }
+    .backdrop.open { display: flex; }
+    .modal {
+      width: 100%; max-width: 470px; background: var(--surface);
+      border: 1px solid var(--line); border-radius: 24px; padding: 20px; box-shadow: var(--shadow);
+    }
+    .muted { color: var(--muted); font-size: 0.88rem; }
   </style>
 </head>
 <body>
-  <div class="container">
-    <header>
-      <h1>رسائل لم تُرسل</h1>
-      <p>اكتب ما في قلبك بدون اسم..</p>
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <div class="logo">vx-sa</div>
+        <div>
+          <div style="font-weight:800;font-size:1.12rem;">vx-sa</div>
+          <div class="muted" style="font-size:0.78rem;">فضفضة وردود ودّية</div>
+        </div>
+      </div>
+      <nav class="nav-tabs">
+        <button class="tab active" id="tabFeed">الرسائل</button>
+        <button class="tab" id="tabMine">رسائلي</button>
+        <button class="tab accent" id="openIos">إضافة للآيفون</button>
+        <button class="tab" id="openPledge">التعهد</button>
+      </nav>
     </header>
 
-    <div class="form-box">
-      <div class="row">
-        <input type="text" id="toName" placeholder="إلى: (اختياري، مثلاً: سارة / صديقي القديم)" maxlength="40" />
-      </div>
-      <div class="row">
-        <textarea id="message" placeholder="اكتب رسالتك هنا..." maxlength="600"></textarea>
-      </div>
-      <div class="row" style="justify-content: space-between; align-items: center;">
-        <div class="colors" id="colorPicker">
-          <span style="font-size:13px;color:#666;">لون البطاقة:</span>
-          <div class="color-dot active" data-color="#fff8e7" style="background:#fff8e7;"></div>
-          <div class="color-dot" data-color="#e8f4f8" style="background:#e8f4f8;"></div>
-          <div class="color-dot" data-color="#fce8ef" style="background:#fce8ef;"></div>
-          <div class="color-dot" data-color="#eef7ea" style="background:#eef7ea;"></div>
-          <div class="color-dot" data-color="#f3ecff" style="background:#f3ecff;"></div>
+    <section class="card">
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="muted" style="font-size:0.78rem;">المتواجدون الآن</div>
+          <div class="stat-num" id="activeUsers">1</div>
         </div>
-        <button id="sendBtn" onclick="sendLetter()">إرسال الرسالة</button>
+        <div class="stat-box">
+          <div class="muted" style="font-size:0.78rem;">عدد الرسائل</div>
+          <div class="stat-num" style="color:var(--accent);" id="lettersCount">0</div>
+        </div>
       </div>
-    </div>
 
-    <div class="grid" id="lettersGrid">جاري تحميل الرسائل...</div>
-    <a href="admin.html" class="admin-link">لوحة الإدارة</a>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <input id="searchName" placeholder="ابحث بالاسم (لمن الرسالة أو اسم صاحب الرد)..." style="flex:1;min-width:200px;" />
+        <button class="btn" id="clearSearch">مسح</button>
+      </div>
+
+      <div class="chips" id="categoryChips">
+        <button class="chip active" data-cat="الكل">الكل</button>
+        <button class="chip" data-cat="فضفضة">فضفضة</button>
+        <button class="chip" data-cat="امتنان">امتنان</button>
+        <button class="chip" data-cat="اعتذار">اعتذار</button>
+        <button class="chip" data-cat="دعوة">دعوة</button>
+      </div>
+    </section>
+
+    <section class="card" id="composeCard">
+      <h2 style="margin:0 0 4px;font-size:1.08rem;">اكتب رسالة جديدة</h2>
+      <div class="muted">بدون رسميات — وخذ رمزك الخاص لو حبيت ترجع ترد بصفتك صاحب الرسالة.</div>
+
+      <label>لمن الرسالة؟</label>
+      <input id="toName" placeholder="مثال: شخص عزيز / نفسي / مجهول" />
+
+      <label>التصنيف</label>
+      <select id="letterCategory">
+        <option value="فضفضة">فضفضة</option>
+        <option value="امتنان">امتنان</option>
+        <option value="اعتذار">اعتذار</option>
+        <option value="دعوة">دعوة</option>
+      </select>
+
+      <label>نص الرسالة</label>
+      <textarea id="letterBody" placeholder="اكتب اللي في بالك..."></textarea>
+
+      <label>لون البطاقة</label>
+      <select id="letterColor">
+        <option value="#fff4dc">عسلي دافئ</option>
+        <option value="#e8f3ef">نعناع هادئ</option>
+        <option value="#efeafd">لافندر ناعم</option>
+        <option value="#fdebf0">وردي خفيف</option>
+        <option value="#e6f0fa">سماوي رايق</option>
+      </select>
+
+      <div class="row-actions">
+        <button class="btn primary" id="sendLetter">إرسال الرسالة</button>
+      </div>
+      <div id="ownerKeyResult"></div>
+    </section>
+
+    <section id="spotlightBox"></section>
+    <section id="feed"></section>
   </div>
 
+  <!-- تعهد الاستخدام -->
+  <div class="backdrop" id="pledgeModal">
+    <div class="modal">
+      <h3 style="margin-top:0;">تعهد الاستخدام</h3>
+      <p>أتعهد بالالتزام بالشروط والقوانين، وأن عمري <strong>18+</strong>، وأن أحترم القيم الإسلامية وأبتعد عن الإساءة أو التشهير.</p>
+      <button class="btn primary" id="acceptPledge">أتعهد وأوافق</button>
+    </div>
+  </div>
+
+  <!-- إضافة للآيفون -->
+  <div class="backdrop" id="iosModal">
+    <div class="modal">
+      <h3 style="margin-top:0;">إضافة vx-sa لشاشة الآيفون</h3>
+      <ol style="padding-right:18px;margin:0 0 12px;">
+        <li>افتح الرابط في متصفح <strong>Safari</strong>.</li>
+        <li>اضغط زر المشاركة <strong>(Share)</strong>.</li>
+        <li>اختر <strong>إضافة إلى الشاشة الرئيسية</strong>.</li>
+      </ol>
+      <button class="btn primary" onclick="toggleModal('iosModal', false)">فهمت</button>
+    </div>
+  </div>
+
+  <!-- نافذة الرد -->
+  <div class="backdrop" id="replyModal">
+    <div class="modal">
+      <h3 style="margin-top:0;" id="replyTitle">إضافة رد</h3>
+      <label>اسمك (اختياري — يظهر «مجهول» إذا تُرك فارغاً)</label>
+      <input id="replyName" placeholder="مثال: سارة" />
+      <div id="ownerKeyWrap" style="display:none;">
+        <label>الرمز الخاص بصاحب الرسالة</label>
+        <input id="replyKey" type="password" placeholder="VX-XXXXXX" />
+      </div>
+      <label>نص الرد</label>
+      <textarea id="replyBody" placeholder="اكتب ردك هنا..."></textarea>
+      <label>لون الرد</label>
+      <select id="replyColor">
+        <option value="#e3f1ec">أخضر باهت</option>
+        <option value="#fbead2">عسلي ناعم</option>
+        <option value="#e8e4fa">بنفسجي هادئ</option>
+        <option value="#fadde6">وردي لطيف</option>
+        <option value="#dfeefb">أزرق فاتح</option>
+      </select>
+      <div class="row-actions">
+        <button class="btn primary" id="submitReply">نشر الرد</button>
+        <button class="btn" onclick="toggleModal('replyModal', false)">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة طلب مراسلة خاصة -->
+  <div class="backdrop" id="dmModal">
+    <div class="modal">
+      <h3 style="margin-top:0;">طلب مراسلة خاصة</h3>
+      <div class="muted">يُرسل الطلب للأدمن فقط دون إظهار بياناتك للعامة.</div>
+      <label>وسيلة التواصل (بريد أو حساب)</label>
+      <input id="dmContact" placeholder="مثال: @username أو email@example.com" />
+      <label>ملاحظة قصيرة</label>
+      <textarea id="dmNote" placeholder="سبب طلب التواصل..."></textarea>
+      <div class="row-actions">
+        <button class="btn primary" id="submitDm">إرسال الطلب</button>
+        <button class="btn" onclick="toggleModal('dmModal', false)">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
     const SUPABASE_URL = 'https://swuyxhbpgibnxzpmluxe.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_rs-khp4UfrgorO0Goh0-Bw_9FaeUgHQ';
-    const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    let selectedColor = '#fff8e7';
-    document.querySelectorAll('.color-dot').forEach(dot => {
-      dot.onclick = () => {
-        document.querySelectorAll('.color-dot').forEach(d => d.classList.remove('active'));
-        dot.classList.add('active');
-        selectedColor = dot.dataset.color;
+    const PLEDGE_KEY = 'vx_sa_pledge_v2';
+    const MY_KEYS_STORAGE = 'vx_sa_my_keys';
+    const REPLY_PALETTE = ['#e3f1ec', '#fbead2', '#e8e4fa', '#fadde6', '#dfeefb', '#ece8df'];
+    const BAD_WORDS = ['كلمة1', 'كلمة2'];
+
+    let allLetters = [];
+    let allReplies = [];
+    let selectedCategory = 'الكل';
+    let viewMode = 'feed';
+    let replyCtx = { letterId: null, asOwner: false, expectedKey: '' };
+    let dmTargetLetterId = null;
+    let presenceChannel = null;
+
+    const toggleModal = (id, open) => document.getElementById(id).classList.toggle('open', open);
+    const esc = (v = '') => String(v).replace(/[&<>"']/g, (m) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[m]));
+
+    function censor(text = '') {
+      let out = text;
+      for (const w of BAD_WORDS) {
+        if (!w.trim()) continue;
+        const re = new RegExp(w.replace(/[.*+?^${}()|[\]\]/g, '\$&'), 'gi');
+        out = out.replace(re, (m) => '*'.repeat(m.length));
+      }
+      return out;
+    }
+
+    function formatStamp(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return '';
+      return new Intl.DateTimeFormat('ar-SA', {
+        weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
+        hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Riyadh'
+      }).format(d);
+    }
+
+    function getMyKeys() { return JSON.parse(localStorage.getItem(MY_KEYS_STORAGE) || '{}'); }
+    function saveMyKey(id, key) {
+      const k = getMyKeys();
+      k[id] = key;
+      localStorage.setItem(MY_KEYS_STORAGE, JSON.stringify(k));
+    }
+
+    function makeKey() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let k = 'VX-';
+      for (let i = 0; i < 6; i++) k += chars[Math.floor(Math.random() * chars.length)];
+      return k;
+    }
+
+    if (localStorage.getItem(PLEDGE_KEY) !== '1') toggleModal('pledgeModal', true);
+    document.getElementById('acceptPledge').onclick = () => {
+      localStorage.setItem(PLEDGE_KEY, '1');
+      toggleModal('pledgeModal', false);
+    };
+    document.getElementById('openPledge').onclick = () => toggleModal('pledgeModal', true);
+    document.getElementById('openIos').onclick = () => toggleModal('iosModal', true);
+
+    document.getElementById('tabFeed').onclick = () => {
+      viewMode = 'feed';
+      document.getElementById('tabFeed').classList.add('active');
+      document.getElementById('tabMine').classList.remove('active');
+      renderFeed();
+    };
+    document.getElementById('tabMine').onclick = () => {
+      viewMode = 'mine';
+      document.getElementById('tabMine').classList.add('active');
+      document.getElementById('tabFeed').classList.remove('active');
+      renderFeed();
+    };
+
+    document.querySelectorAll('#categoryChips .chip').forEach((btn) => {
+      btn.onclick = () => {
+        document.querySelectorAll('#categoryChips .chip').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        selectedCategory = btn.dataset.cat;
+        renderFeed();
       };
     });
 
-    function escapeHTML(str) {
-      return str.replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    document.getElementById('searchName').addEventListener('input', renderFeed);
+    document.getElementById('clearSearch').onclick = () => {
+      document.getElementById('searchName').value = '';
+      renderFeed();
+    };
+
+    document.getElementById('sendLetter').onclick = async () => {
+      if (localStorage.getItem(PLEDGE_KEY) !== '1') return toggleModal('pledgeModal', true);
+      const to_name = censor(document.getElementById('toName').value.trim()) || 'مجهول';
+      const category = document.getElementById('letterCategory').value;
+      const message = censor(document.getElementById('letterBody').value.trim());
+      const color = document.getElementById('letterColor').value;
+      if (!message) return alert('اكتب نص الرسالة أولاً.');
+
+      const owner_key = makeKey();
+      const { data, error } = await sb.from('letters')
+        .insert([{ to_name, category, message, color, owner_key }])
+        .select('id').single();
+      if (error) return alert('تعذر الإرسال: ' + error.message);
+
+      saveMyKey(data.id, owner_key);
+      document.getElementById('ownerKeyResult').innerHTML =
+        `<div class="key-banner">تم الإرسال! رمزك الخاص للرد كصاحب رسالة: <strong>${esc(owner_key)}</strong></div>`;
+      document.getElementById('letterBody').value = '';
+      loadAll();
+    };
+
+    function openReply(letterId, asOwner, expectedKey) {
+      replyCtx = { letterId, asOwner, expectedKey: expectedKey || '' };
+      document.getElementById('replyTitle').textContent = asOwner ? 'دخول خاص لصاحب الرسالة' : 'إضافة رد';
+      document.getElementById('replyName').value = asOwner ? 'صاحب الرسالة' : '';
+      document.getElementById('replyKey').value = '';
+      document.getElementById('replyBody').value = '';
+      document.getElementById('ownerKeyWrap').style.display = asOwner ? 'block' : 'none';
+      toggleModal('replyModal', true);
     }
 
-    async function loadLetters() {
-      const { data, error } = await db
-        .from('letters')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .limit(100);
-
-      const grid = document.getElementById('lettersGrid');
-      if (error) { grid.innerHTML = 'حدث خطأ في التحميل.'; return; }
-      if (!data.length) { grid.innerHTML = 'لا توجد رسائل بعد. كن أول من يكتب!'; return; }
-
-      grid.innerHTML = data.map(item => `
-        <div class="card" style="background:${escapeHTML(item.color || '#fff8e7')}">
-          <div>
-            <div class="card-to">إلى: ${escapeHTML(item.to_name || 'مجهول')}</div>
-            <div class="card-msg">${escapeHTML(item.message)}</div>
-            ${item.reply ? `<div class="card-reply"><strong>رد الإدارة:</strong> ${escapeHTML(item.reply)}</div>` : ''}
-          </div>
-          <div class="card-date">${new Date(item.created_at).toLocaleDateString('ar-SA')}</div>
-        </div>
-      `).join('');
-    }
-
-    async function sendLetter() {
-      const toName = document.getElementById('toName').value.trim() || 'مجهول';
-      const message = document.getElementById('message').value.trim();
-      const btn = document.getElementById('sendBtn');
-
-      if (message.length < 2) return alert('اكتب رسالة أولاً');
-      btn.disabled = true;
-
-      const { error } = await db.from('letters').insert([{
-        to_name: toName,
-        message: message,
-        color: selectedColor
+    document.getElementById('submitReply').onclick = async () => {
+      const raw = document.getElementById('replyBody').value.trim();
+      if (!raw) return alert('اكتب ردك أولاً.');
+      let author_name = censor(document.getElementById('replyName').value.trim()) || 'مجهول';
+      if (replyCtx.asOwner) {
+        const entered = document.getElementById('replyKey').value.trim();
+        if (!replyCtx.expectedKey || entered !== replyCtx.expectedKey) return alert('الرمز الخاص غير صحيح.');
+        author_name = 'صاحب الرسالة';
+      }
+      const { error } = await sb.from('letter_replies').insert([{
+        letter_id: replyCtx.letterId,
+        author_name,
+        message: censor(raw),
+        color: document.getElementById('replyColor').value,
+        is_owner: replyCtx.asOwner
       }]);
+      if (error) return alert('تعذر نشر الرد: ' + error.message);
+      toggleModal('replyModal', false);
+      loadAll();
+    };
 
-      btn.disabled = false;
-      if (error) return alert('تعذر الإرسال، حاول مرة أخرى');
-
-      document.getElementById('message').value = '';
-      document.getElementById('toName').value = '';
-      loadLetters();
+    function openDm(letterId) {
+      dmTargetLetterId = letterId;
+      document.getElementById('dmContact').value = '';
+      document.getElementById('dmNote').value = '';
+      toggleModal('dmModal', true);
     }
 
-    loadLetters();
+    document.getElementById('submitDm').onclick = async () => {
+      const requester_contact = document.getElementById('dmContact').value.trim();
+      const note = censor(document.getElementById('dmNote').value.trim());
+      if (!requester_contact) return alert('أدخل وسيلة التواصل.');
+      const { error } = await sb.from('dm_requests').insert([{ letter_id: dmTargetLetterId, requester_contact, note }]);
+      if (error) return alert('تعذر إرسال الطلب: ' + error.message);
+      alert('تم إرسال طلب المراسلة الخاصة للأدمن.');
+      toggleModal('dmModal', false);
+    };
+
+    async function likeLetter(id) {
+      const { error } = await sb.rpc('increment_letter_likes', { target_letter_id: id });
+      if (!error) loadAll();
+    }
+
+    async function reportLetter(id) {
+      const reason = prompt('سبب البلاغ (مثال: إساءة أو محتوى غير لائق):');
+      if (!reason || !reason.trim()) return;
+      const { error } = await sb.from('letter_reports').insert([{ letter_id: id, reason: reason.trim() }]);
+      if (error) return alert('تعذر إرسال البلاغ.');
+      alert('تم استلام البلاغ للمراجعة.');
+    }
+
+    function shareLetterCard(id) {
+      const letter = allLetters.find((x) => x.id === id);
+      if (!letter) return;
+      const canvas = document.createElement('canvas');
+      canvas.width = 1080; canvas.height = 1080;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = letter.color || '#fff4dc';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#1f5c52';
+      ctx.font = 'bold 48px sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText('vx-sa', 990, 110);
+      ctx.fillStyle = '#1b221f';
+      ctx.font = 'bold 42px sans-serif';
+      ctx.fillText(`إلى: ${censor(letter.to_name || 'مجهول')}`, 990, 210);
+      ctx.font = '38px sans-serif';
+      const words = censor(letter.message || '').split(' ');
+      let line = '', y = 310;
+      for (const w of words) {
+        const test = line + w + ' ';
+        if (ctx.measureText(test).width > 880) {
+          ctx.fillText(line, 990, y); line = w + ' '; y += 60;
+        } else line = test;
+      }
+      ctx.fillText(line, 990, y);
+      const a = document.createElement('a');
+      a.download = `vx-sa-${id}.png`;
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+    }
+
+    function setupPresence() {
+      if (presenceChannel) return;
+      const sid = sessionStorage.getItem('vx_sid') || (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()));
+      sessionStorage.setItem('vx_sid', sid);
+      presenceChannel = sb.channel('vx-sa-presence', { config: { presence: { key: sid } } });
+      const sync = () => {
+        const n = Object.keys(presenceChannel.presenceState()).length || 1;
+        document.getElementById('activeUsers').textContent = String(n);
+      };
+      presenceChannel
+        .on('presence', { event: 'sync' }, sync)
+        .on('presence', { event: 'join' }, sync)
+        .on('presence', { event: 'leave' }, sync)
+        .subscribe(async (st) => {
+          if (st === 'SUBSCRIBED') await presenceChannel.track({ at: Date.now() });
+        });
+    }
+
+    function renderFeed() {
+      const q = (document.getElementById('searchName').value || '').trim().toLowerCase();
+      const myKeys = getMyKeys();
+      const map = {};
+      for (const r of allReplies) (map[r.letter_id] ||= []).push(r);
+
+      const list = allLetters.filter((l) => {
+        if (viewMode === 'mine' && !myKeys[l.id]) return false;
+        if (selectedCategory !== 'الكل' && (l.category || 'فضفضة') !== selectedCategory) return false;
+        if (!q) return true;
+        const m1 = (l.to_name || '').toLowerCase().includes(q);
+        const m2 = (l.message || '').toLowerCase().includes(q);
+        const m3 = (map[l.id] || []).some((r) => (r.author_name || '').toLowerCase().includes(q));
+        return m1 || m2 || m3;
+      });
+
+      document.getElementById('lettersCount').textContent = String(list.length);
+
+      const top = [...allLetters].sort((a, b) => (b.likes_count || 0) - (a.likes_count || 0))[0];
+      document.getElementById('spotlightBox').innerHTML = (viewMode === 'feed' && top && (top.likes_count || 0) > 0)
+        ? `<div class="card spotlight"><div class="meta"><strong>⭐ الأكثر تفاعلاً اليوم</strong><span>🤍 ${top.likes_count}</span></div><div class="msg-body">${esc(censor(top.message))}</div></div>`
+        : '';
+
+      document.getElementById('feed').innerHTML = list.length ? list.map((l) => {
+        const repliesHtml = (map[l.id] || []).map((r, i) => {
+          const bg = r.color || REPLY_PALETTE[i % REPLY_PALETTE.length];
+          return `
+            <div class="reply" style="background:${esc(bg)}">
+              <div class="meta">
+                <span><strong>${esc(r.author_name || 'مجهول')}</strong>${r.is_owner ? '<span class="badge owner">صاحب الرسالة</span>' : ''}</span>
+                <span>${esc(formatStamp(r.created_at))}</span>
+              </div>
+              <div class="msg-body">${esc(censor(r.message))}</div>
+            </div>`;
+        }).join('');
+
+        const savedKeyBanner = myKeys[l.id]
+          ? `<div class="key-banner">رمزك الخاص لهذه الرسالة: <strong>${esc(myKeys[l.id])}</strong></div>` : '';
+
+        return `
+          <article class="letter" style="background:${esc(l.color || '#fff4dc')}">
+            <div class="meta">
+              <span><strong>إلى: ${esc(censor(l.to_name || 'مجهول'))}</strong><span class="badge cat">${esc(l.category || 'فضفضة')}</span></span>
+              <span>${esc(formatStamp(l.created_at))}</span>
+            </div>
+            <div class="msg-body">${esc(censor(l.message))}</div>
+            ${savedKeyBanner}
+            <div class="row-actions">
+              <button class="btn" onclick="openReply('${l.id}', false, '')">رد</button>
+              <button class="btn soft" onclick="openReply('${l.id}', true, ${JSON.stringify(l.owner_key || '')})">دخول خاص لصاحب الرسالة</button>
+              <button class="btn" onclick="likeLetter('${l.id}')">🤍 ${l.likes_count || 0}</button>
+              <button class="btn" onclick="openDm('${l.id}')">طلب مراسلة خاصة</button>
+              <button class="btn" onclick="shareLetterCard('${l.id}')">مشاركة صورة</button>
+              <button class="btn warn" onclick="reportLetter('${l.id}')">بلاغ</button>
+            </div>
+            <div class="replies">${repliesHtml}</div>
+          </article>`;
+      }).join('') : '<div class="card"><div class="muted">لا توجد رسائل مطابقة.</div></div>';
+    }
+
+    async function loadAll() {
+      const [{ data: letters, error: e1 }, { data: replies, error: e2 }] = await Promise.all([
+        sb.from('letters').select('*').order('created_at', { ascending: false }),
+        sb.from('letter_replies').select('*').order('created_at', { ascending: true })
+      ]);
+      if (e1 || e2) {
+        document.getElementById('feed').innerHTML = '<div class="card">تعذر تحميل الرسائل.</div>';
+        return;
+      }
+      allLetters = letters || [];
+      allReplies = replies || [];
+      renderFeed();
+    }
+
+    setupPresence();
+    loadAll();
   </script>
 </body>
 </html>

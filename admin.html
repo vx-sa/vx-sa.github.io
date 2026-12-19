@@ -1,131 +1,109 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>لوحة الأدمن</title>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <title>vx-sa — لوحة الإدارة</title>
   <style>
-    * { box-sizing: border-box; font-family: system-ui, sans-serif; }
-    body { background: #121212; color: #f1f1f1; margin: 0; padding: 20px; }
-    .container { max-width: 800px; margin: auto; }
-    .login-box, .item {
-      background: #1e1e1e; padding: 20px; border-radius: 12px; margin-bottom: 16px; border: 1px solid #333;
-    }
-    input, textarea {
-      width: 100%; padding: 10px; margin: 8px 0; border-radius: 8px;
-      border: 1px solid #444; background: #2a2a2a; color: #fff;
-    }
-    button {
-      padding: 8px 16px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; margin-left: 6px;
-    }
-    .btn-primary { background: #3b82f6; color: #fff; }
-    .btn-danger { background: #ef4444; color: #fff; }
-    .btn-warn { background: #f59e0b; color: #000; }
-    .btn-gray { background: #444; color: #fff; }
-    .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
-    .hidden { display: none; }
-    .badge { font-size: 12px; padding: 3px 8px; border-radius: 6px; background: #333; }
+    body { font-family: system-ui, sans-serif; background:#141917; color:#f4f1ea; margin:0; padding:20px; }
+    .wrap { max-width:820px; margin:0 auto; display:grid; gap:14px; }
+    .card { background:#1d2421; border:1px solid #303b36; border-radius:18px; padding:16px; }
+    input, button { padding:9px 12px; border-radius:11px; border:1px solid #3b4842; font-family:inherit; background:#121715; color:#f4f1ea; margin:4px 0; }
+    button { cursor:pointer; font-weight:700; }
+    .primary { background:#1f5c52; color:#fff; border-color:#1f5c52; }
+    .danger { background:#a82b2b; color:#fff; border-color:#a82b2b; }
+    .row { display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; border-top:1px solid #2d3732; padding-top:10px; margin-top:10px; }
   </style>
 </head>
 <body>
-  <div class="container">
-    <div id="loginView" class="login-box">
-      <h2>دخول الأدمن</h2>
-      <input type="email" id="email" placeholder="البريد الإلكتروني" />
-      <input type="password" id="password" placeholder="كلمة المرور" />
-      <button class="btn-primary" onclick="login()">تسجيل الدخول</button>
+  <div class="wrap">
+    <div class="card" id="loginCard">
+      <h2 style="margin-top:0;">دخول الأدمن — vx-sa</h2>
+      <input id="email" type="email" placeholder="البريد الإلكتروني" />
+      <input id="password" type="password" placeholder="كلمة المرور" />
+      <button class="primary" id="btnLogin">تسجيل الدخول</button>
     </div>
 
-    <div id="adminView" class="hidden">
-      <div class="top-bar">
-        <h2>إدارة الرسائل</h2>
-        <div>
-          <a href="index.html" style="color:#aaa;margin-left:15px;">عرض الموقع</a>
-          <button class="btn-gray" onclick="logout()">خروج</button>
-        </div>
+    <div id="panel" style="display:none;">
+      <div class="card">
+        <h3>طلبات المراسلة الخاصة (DM Requests)</h3>
+        <div id="dmList"></div>
       </div>
-      <div id="adminList">جاري التحميل...</div>
+      <div class="card">
+        <h3>البلاغات (Reports)</h3>
+        <div id="reportList"></div>
+      </div>
+      <div class="card">
+        <h3>الرسائل</h3>
+        <div id="lettersList"></div>
+      </div>
     </div>
   </div>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
-    const SUPABASE_URL = 'https://swuyxhbpgibnxzpmluxe.supabase.co';
-    const SUPABASE_ANON_KEY = 'sb_publishable_rs-khp4UfrgorO0Goh0-Bw_9FaeUgHQ';
-    const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    const sb = window.supabase.createClient(
+      'https://swuyxhbpgibnxzpmluxe.supabase.co',
+      'sb_publishable_rs-khp4UfrgorO0Goh0-Bw_9FaeUgHQ'
+    );
 
-    function escapeHTML(str) {
-      return (str || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
-    }
-
-    async function checkSession() {
-      const { data: { session } } = await db.auth.getSession();
-      if (session) {
-        document.getElementById('loginView').classList.add('hidden');
-        document.getElementById('adminView').classList.remove('hidden');
-        loadAllLetters();
-      }
-    }
-
-    async function login() {
-      const email = document.getElementById('email').value;
+    document.getElementById('btnLogin').onclick = async () => {
+      const email = document.getElementById('email').value.trim();
       const password = document.getElementById('password').value;
-      const { error } = await db.auth.signInWithPassword({ email, password });
-      if (error) return alert('بيانات الدخول غير صحيحة');
-      checkSession();
-    }
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) return alert(error.message);
+      initPanel();
+    };
 
-    async function logout() {
-      await db.auth.signOut();
-      location.reload();
-    }
+    async function initPanel() {
+      const { data: { session } } = await sb.auth.getSession();
+      if (!session) return;
+      document.getElementById('loginCard').style.display = 'none';
+      document.getElementById('panel').style.display = 'block';
 
-    async function loadAllLetters() {
-      const { data, error } = await db
-        .from('letters')
-        .select('*')
-        .order('created_at', { ascending: false });
+      const [{ data: dms }, { data: reps }, { data: letters }] = await Promise.all([
+        sb.from('dm_requests').select('*').order('created_at', { ascending: false }),
+        sb.from('letter_reports').select('*').order('created_at', { ascending: false }),
+        sb.from('letters').select('*').order('created_at', { ascending: false })
+      ]);
 
-      const list = document.getElementById('adminList');
-      if (error) return list.innerHTML = 'خطأ في الجلب';
-
-      list.innerHTML = data.map(item => `
-        <div class="item">
-          <div style="display:flex;justify-content:space-between;">
-            <strong>إلى: ${escapeHTML(item.to_name)}</strong>
-            <span class="badge">${item.is_hidden ? 'مخفية عن الزوار' : 'ظاهرة'}</span>
-          </div>
-          <p style="white-space:pre-wrap;">${escapeHTML(item.message)}</p>
-          <input type="text" id="reply-${item.id}" value="${escapeHTML(item.reply || '')}" placeholder="اكتب رداً يظهر تحت الرسالة..." />
-          <div style="margin-top:8px;">
-            <button class="btn-primary" onclick="saveReply('${item.id}')">حفظ الرد</button>
-            <button class="btn-warn" onclick="toggleHide('${item.id}', ${item.is_hidden})">
-              ${item.is_hidden ? 'إظهار' : 'إخفاء'}
-            </button>
-            <button class="btn-danger" onclick="deleteLetter('${item.id}')">حذف نهائي</button>
+      document.getElementById('dmList').innerHTML = (dms || []).map((d) => `
+        <div class="row">
+          <div><strong>${d.requester_contact}</strong> — ${d.note || ''} <em>(${d.status})</em></div>
+          <div>
+            <button class="primary" onclick="setDm('${d.id}','approved')">قبول</button>
+            <button onclick="setDm('${d.id}','rejected')">رفض</button>
           </div>
         </div>
-      `).join('');
+      `).join('') || 'لا توجد طلبات.';
+
+      document.getElementById('reportList').innerHTML = (reps || []).map((r) => `
+        <div class="row">
+          <div>رسالة: ${r.letter_id} — السبب: ${r.reason}</div>
+          <button class="danger" onclick="deleteLetter('${r.letter_id}')">حذف الرسالة</button>
+        </div>
+      `).join('') || 'لا توجد بلاغات.';
+
+      document.getElementById('lettersList').innerHTML = (letters || []).map((l) => `
+        <div class="row">
+          <div><strong>إلى: ${l.to_name}</strong> — ${l.message}</div>
+          <button class="danger" onclick="deleteLetter('${l.id}')">حذف</button>
+        </div>
+      `).join('') || 'لا توجد رسائل.';
     }
 
-    async function saveReply(id) {
-      const reply = document.getElementById(`reply-${id}`).value.trim();
-      await db.from('letters').update({ reply }).eq('id', id);
-      alert('تم حفظ الرد');
-    }
-
-    async function toggleHide(id, currentStatus) {
-      await db.from('letters').update({ is_hidden: !currentStatus }).eq('id', id);
-      loadAllLetters();
+    async function setDm(id, status) {
+      await sb.from('dm_requests').update({ status }).eq('id', id);
+      initPanel();
     }
 
     async function deleteLetter(id) {
-      if (!confirm('متأكد من الحذف النهائي؟')) return;
-      await db.from('letters').delete().eq('id', id);
-      loadAllLetters();
+      if (!confirm('تأكيد حذف الرسالة؟')) return;
+      await sb.from('letters').delete().eq('id', id);
+      initPanel();
     }
 
-    checkSession();
+    initPanel();
   </script>
 </body>
 </html>
