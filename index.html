@@ -442,7 +442,7 @@
         targetEl.innerHTML = list.map((m) => {
           const rx = Object.assign({ heart: 0, clap: 0, spark: 0, fire: 0 }, m.reactions || {});
           const rList = repliesByMsg[m.id] || [];
-          const toLabel = m.recipient ? `إلى: ${esc(m.recipient)}` : 'رسالة عامة';
+          const toLabel = m.to_name ? `إلى: ${esc(m.to_name)}` : 'رسالة عامة';
           const dateLabel = m.created_at ? new Date(m.created_at).toLocaleString('ar-SA', { dateStyle: 'short', timeStyle: 'short' }) : '';
 
           const rxBtns = [
@@ -452,7 +452,7 @@
             return `<button type="button" class="mini ${on}" data-rx="${m.id}:${k}">${icon} ${rx[k] || 0}</button>`;
           }).join('');
 
-          const repliesHtml = rList.map((r) => `<div class="reply-item">${esc(r.body)}</div>`).join('');
+          const repliesHtml = rList.map((r) => `<div class="reply-item">${esc(r.message ?? r.body ?? '')}</div>`).join('');
 
           return `
             <article class="card" data-id="${m.id}">
@@ -460,10 +460,10 @@
                 <span class="card-to">${toLabel}</span>
                 <span>${esc(dateLabel)}</span>
               </div>
-              <div class="card-body">${esc(m.body)}</div>
+              <div class="card-body">${esc(m.message)}</div>
               <div class="card-actions">
                 ${rxBtns}
-                <button type="button" class="mini" data-dm="${esc(m.id)}" data-to="${esc(m.recipient || 'صاحب الرسالة')}">💬 خاص</button>
+                <button type="button" class="mini" data-dm="${esc(m.id)}" data-to="${esc(m.to_name || 'صاحب الرسالة')}">💬 خاص</button>
               </div>
               <div class="replies-box">
                 ${repliesHtml}
@@ -480,7 +480,7 @@
       function renderPublic() {
         const q = (searchInput.value || '').trim().toLowerCase();
         const filtered = q
-          ? allMessages.filter((m) => String(m.recipient || '').toLowerCase().includes(q) || String(m.body || '').toLowerCase().includes(q))
+          ? allMessages.filter((m) => String(m.to_name || '').toLowerCase().includes(q) || String(m.message || '').toLowerCase().includes(q))
           : allMessages;
         renderCards(filtered, feedEl);
       }
@@ -493,8 +493,8 @@
       async function loadMessages() {
         if (!sb) return;
         const { data, error } = await sb
-          .from('messages')
-          .select('id, recipient, body, sender_key, reactions, created_at')
+          .from('letters')
+          .select('id, to_name, message, sender_key, reactions, created_at')
           .order('created_at', { ascending: false })
           .limit(100);
 
@@ -506,12 +506,12 @@
         repliesByMsg = {};
         if (ids.length) {
           const { data: reps } = await sb
-            .from('message_replies')
-            .select('message_id, body, created_at')
-            .in('message_id', ids)
+            .from('letter_replies')
+            .select('letter_id, message, created_at')
+            .in('letter_id', ids)
             .order('created_at', { ascending: true });
           for (const r of (reps || [])) {
-            (repliesByMsg[r.message_id] ||= []).push(r);
+            (repliesByMsg[r.letter_id] ||= []).push(r);
           }
         }
         renderPublic();
@@ -523,11 +523,11 @@
         pubStatus.hidden = false;
         if (!sb) { pubStatus.textContent = 'تعذر الإرسال لأن عميل Supabase غير مهيأ.'; return; }
         const payload = {
-          recipient: document.getElementById('pubRecipient').value.trim() || null,
-          body: document.getElementById('pubBody').value.trim(),
+          to_name: document.getElementById('pubRecipient').value.trim() || null,
+          message: document.getElementById('pubBody').value.trim(),
           sender_key: SENDER_KEY
         };
-        const { error } = await sb.from('messages').insert(payload);
+        const { error } = await sb.from('letters').insert(payload);
         if (error) { pubStatus.textContent = 'تعذر حفظ الرسالة: ' + error.message; return; }
         pubForm.reset();
         pubStatus.textContent = 'تم إرسال رسالتك بنجاح.';
@@ -554,7 +554,7 @@
           nextRx[key] = Math.max(0, (nextRx[key] || 0) + delta);
           msg.reactions = nextRx;
           renderPublic();
-          await sb.from('messages').update({ reactions: nextRx }).eq('id', msgId);
+          await sb.from('letters').update({ reactions: nextRx }).eq('id', msgId);
           return;
         }
 
@@ -570,7 +570,7 @@
         const input = form.querySelector('input');
         const text = (input.value || '').trim();
         if (!text) return;
-        const { error } = await sb.from('message_replies').insert({ message_id: msgId, author_key: SENDER_KEY, body: text });
+        const { error } = await sb.from('letter_replies').insert({ letter_id: msgId, author_key: SENDER_KEY, message: text });
         if (!error) { input.value = ''; await loadMessages(); }
       });
 
