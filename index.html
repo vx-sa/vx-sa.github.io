@@ -499,7 +499,7 @@
         if (!sb) return;
         const { data, error } = await sb
           .from('letters')
-          .select('id, to_name, message, sender_key, reactions, created_at')
+          .select('id, to_name, message, reactions, created_at')
           .order('created_at', { ascending: false })
           .limit(100);
 
@@ -533,8 +533,7 @@
         if (!sb) { pubStatus.textContent = 'تعذر الإرسال لأن عميل Supabase غير مهيأ.'; return; }
         const payload = {
           to_name: document.getElementById('pubRecipient').value.trim() || null,
-          message: document.getElementById('pubBody').value.trim(),
-          sender_key: SENDER_KEY
+          message: document.getElementById('pubBody').value.trim()
         };
         const { error } = await sb.from('letters').insert(payload);
         if (error) { pubStatus.textContent = 'تعذر حفظ الرسالة: ' + error.message; return; }
@@ -583,7 +582,7 @@
         const input = form.querySelector('input');
         const text = (input.value || '').trim();
         if (!text) return;
-        const { error } = await sb.from('letter_replies').insert({ letter_id: msgId, author_key: SENDER_KEY, message: text });
+        const { error } = await sb.from('letter_replies').insert({ letter_id: msgId, message: text });
         if (error) {
           pubStatus.hidden = false;
           pubStatus.textContent = 'تعذر حفظ الرد: ' + error.message;
