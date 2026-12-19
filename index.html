@@ -396,6 +396,9 @@
         for (let i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
         return out;
       };
+      const getLetterTo = (m) => (m && (m.to_name ?? m.recipient)) || '';
+      const getLetterBody = (m) => (m && (m.message ?? m.body)) || '';
+      const getReplyBody = (r) => (r && (r.message ?? r.body)) || '';
 
       // 4. النشطون (Presence عبر Realtime أو تقدير محلي)
       const activeCountEl = document.getElementById('activeCount');
@@ -442,7 +445,9 @@
         targetEl.innerHTML = list.map((m) => {
           const rx = Object.assign({ heart: 0, clap: 0, spark: 0, fire: 0 }, m.reactions || {});
           const rList = repliesByMsg[m.id] || [];
-          const toLabel = m.to_name ? `إلى: ${esc(m.to_name)}` : 'رسالة عامة';
+          const recipientName = getLetterTo(m);
+          const bodyText = getLetterBody(m);
+          const toLabel = recipientName ? `إلى: ${esc(recipientName)}` : 'رسالة عامة';
           const dateLabel = m.created_at ? new Date(m.created_at).toLocaleString('ar-SA', { dateStyle: 'short', timeStyle: 'short' }) : '';
 
           const rxBtns = [
@@ -452,7 +457,7 @@
             return `<button type="button" class="mini ${on}" data-rx="${m.id}:${k}">${icon} ${rx[k] || 0}</button>`;
           }).join('');
 
-          const repliesHtml = rList.map((r) => `<div class="reply-item">${esc(r.message ?? r.body ?? '')}</div>`).join('');
+          const repliesHtml = rList.map((r) => `<div class="reply-item">${esc(getReplyBody(r))}</div>`).join('');
 
           return `
             <article class="card" data-id="${m.id}">
@@ -460,10 +465,10 @@
                 <span class="card-to">${toLabel}</span>
                 <span>${esc(dateLabel)}</span>
               </div>
-              <div class="card-body">${esc(m.message)}</div>
+              <div class="card-body">${esc(bodyText)}</div>
               <div class="card-actions">
                 ${rxBtns}
-                <button type="button" class="mini" data-dm="${esc(m.id)}" data-to="${esc(m.to_name || 'صاحب الرسالة')}">💬 خاص</button>
+                <button type="button" class="mini" data-dm="${esc(m.id)}" data-to="${esc(recipientName || 'صاحب الرسالة')}">💬 خاص</button>
               </div>
               <div class="replies-box">
                 ${repliesHtml}
@@ -480,7 +485,7 @@
       function renderPublic() {
         const q = (searchInput.value || '').trim().toLowerCase();
         const filtered = q
-          ? allMessages.filter((m) => String(m.to_name || '').toLowerCase().includes(q) || String(m.message || '').toLowerCase().includes(q))
+          ? allMessages.filter((m) => String(getLetterTo(m)).toLowerCase().includes(q) || String(getLetterBody(m)).toLowerCase().includes(q))
           : allMessages;
         renderCards(filtered, feedEl);
       }
@@ -498,7 +503,11 @@
           .order('created_at', { ascending: false })
           .limit(100);
 
-        if (error) return;
+        if (error) {
+          pubStatus.hidden = false;
+          pubStatus.textContent = 'تعذر تحميل الرسائل: ' + error.message;
+          return;
+        }
         allMessages = data || [];
         countEl.textContent = String(allMessages.length);
 
@@ -554,7 +563,11 @@
           nextRx[key] = Math.max(0, (nextRx[key] || 0) + delta);
           msg.reactions = nextRx;
           renderPublic();
-          await sb.from('letters').update({ reactions: nextRx }).eq('id', msgId);
+          const { error } = await sb.from('letters').update({ reactions: nextRx }).eq('id', msgId);
+          if (error) {
+            pubStatus.hidden = false;
+            pubStatus.textContent = 'تعذر حفظ التفاعل: ' + error.message;
+          }
           return;
         }
 
@@ -571,7 +584,13 @@
         const text = (input.value || '').trim();
         if (!text) return;
         const { error } = await sb.from('letter_replies').insert({ letter_id: msgId, author_key: SENDER_KEY, message: text });
-        if (!error) { input.value = ''; await loadMessages(); }
+        if (error) {
+          pubStatus.hidden = false;
+          pubStatus.textContent = 'تعذر حفظ الرد: ' + error.message;
+          return;
+        }
+        input.value = '';
+        await loadMessages();
       });
 
       // 6. محادثة خاصة منبثقة مع صاحب الرسالة (تُنشئ تذكرة SUP-)
