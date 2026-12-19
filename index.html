@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>رسائل لم تُرسل</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root { --bg: #f4f1ea; --text: #222; --accent: #111; }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); margin: 0; padding: 20px; }
+    .container { max-width: 900px; margin: auto; }
+    header { text-align: center; margin-bottom: 30px; }
+    header h1 { margin: 0 0 8px; font-size: 2rem; }
+    header p { color: #666; margin: 0; }
+    
+    .form-box {
+      background: #fff; padding: 20px; border-radius: 16px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.05); margin-bottom: 30px;
+    }
+    .row { display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+    input, textarea {
+      width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 10px; font-size: 15px;
+    }
+    textarea { resize: vertical; min-height: 90px; }
+    .colors { display: flex; gap: 8px; align-items: center; }
+    .color-dot {
+      width: 28px; height: 28px; border-radius: 50%; cursor: pointer; border: 2px solid transparent;
+    }
+    .color-dot.active { border-color: #000; transform: scale(1.1); }
+    button {
+      background: var(--accent); color: #fff; border: none; padding: 12px 24px;
+      border-radius: 10px; cursor: pointer; font-size: 15px; font-weight: bold;
+    }
+    button:disabled { opacity: 0.6; }
+
+    .grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px;
+    }
+    .card {
+      padding: 18px; border-radius: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+      display: flex; flex-direction: column; justify-content: space-between;
+      word-wrap: break-word; border: 1px solid rgba(0,0,0,0.06);
+    }
+    .card-to { font-size: 13px; font-weight: bold; color: #555; margin-bottom: 10px; }
+    .card-msg { font-size: 16px; line-height: 1.6; white-space: pre-wrap; margin-bottom: 14px; }
+    .card-reply {
+      background: rgba(255,255,255,0.7); padding: 10px; border-radius: 10px;
+      font-size: 14px; border-right: 3px solid #111; margin-top: 8px;
+    }
+    .card-date { font-size: 11px; color: #777; margin-top: 12px; text-align: left; }
+    .admin-link { display: block; text-align: center; margin-top: 40px; color: #999; font-size: 12px; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>رسائل لم تُرسل</h1>
+      <p>اكتب ما في قلبك بدون اسم..</p>
+    </header>
+
+    <div class="form-box">
+      <div class="row">
+        <input type="text" id="toName" placeholder="إلى: (اختياري، مثلاً: سارة / صديقي القديم)" maxlength="40" />
+      </div>
+      <div class="row">
+        <textarea id="message" placeholder="اكتب رسالتك هنا..." maxlength="600"></textarea>
+      </div>
+      <div class="row" style="justify-content: space-between; align-items: center;">
+        <div class="colors" id="colorPicker">
+          <span style="font-size:13px;color:#666;">لون البطاقة:</span>
+          <div class="color-dot active" data-color="#fff8e7" style="background:#fff8e7;"></div>
+          <div class="color-dot" data-color="#e8f4f8" style="background:#e8f4f8;"></div>
+          <div class="color-dot" data-color="#fce8ef" style="background:#fce8ef;"></div>
+          <div class="color-dot" data-color="#eef7ea" style="background:#eef7ea;"></div>
+          <div class="color-dot" data-color="#f3ecff" style="background:#f3ecff;"></div>
+        </div>
+        <button id="sendBtn" onclick="sendLetter()">إرسال الرسالة</button>
+      </div>
+    </div>
+
+    <div class="grid" id="lettersGrid">جاري تحميل الرسائل...</div>
+    <a href="admin.html" class="admin-link">لوحة الإدارة</a>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://swuyxhbpgibnxzpmluxe.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_rs-khp4UfrgorO0Goh0-Bw_9FaeUgHQ';
+    const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    let selectedColor = '#fff8e7';
+    document.querySelectorAll('.color-dot').forEach(dot => {
+      dot.onclick = () => {
+        document.querySelectorAll('.color-dot').forEach(d => d.classList.remove('active'));
+        dot.classList.add('active');
+        selectedColor = dot.dataset.color;
+      };
+    });
+
+    function escapeHTML(str) {
+      return str.replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    async function loadLetters() {
+      const { data, error } = await db
+        .from('letters')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(100);
+
+      const grid = document.getElementById('lettersGrid');
+      if (error) { grid.innerHTML = 'حدث خطأ في التحميل.'; return; }
+      if (!data.length) { grid.innerHTML = 'لا توجد رسائل بعد. كن أول من يكتب!'; return; }
+
+      grid.innerHTML = data.map(item => `
+        <div class="card" style="background:${escapeHTML(item.color || '#fff8e7')}">
+          <div>
+            <div class="card-to">إلى: ${escapeHTML(item.to_name || 'مجهول')}</div>
+            <div class="card-msg">${escapeHTML(item.message)}</div>
+            ${item.reply ? `<div class="card-reply"><strong>رد الإدارة:</strong> ${escapeHTML(item.reply)}</div>` : ''}
+          </div>
+          <div class="card-date">${new Date(item.created_at).toLocaleDateString('ar-SA')}</div>
+        </div>
+      `).join('');
+    }
+
+    async function sendLetter() {
+      const toName = document.getElementById('toName').value.trim() || 'مجهول';
+      const message = document.getElementById('message').value.trim();
+      const btn = document.getElementById('sendBtn');
+
+      if (message.length < 2) return alert('اكتب رسالة أولاً');
+      btn.disabled = true;
+
+      const { error } = await db.from('letters').insert([{
+        to_name: toName,
+        message: message,
+        color: selectedColor
+      }]);
+
+      btn.disabled = false;
+      if (error) return alert('تعذر الإرسال، حاول مرة أخرى');
+
+      document.getElementById('message').value = '';
+      document.getElementById('toName').value = '';
+      loadLetters();
+    }
+
+    loadLetters();
+  </script>
+</body>
+</html>
